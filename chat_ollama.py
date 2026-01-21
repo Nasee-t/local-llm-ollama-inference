@@ -1,37 +1,40 @@
 import requests
 
-# Chat messages
-messages = [
-    {"role": "system", "content": "You are a helpful assistant."},
-    {"role": "user", "content": "What's the capital of France?"}
-]
+OLLAMA_URL = "http://localhost:11434/api/generate"
+MODEL_NAME = "deepseek-r1:8b"
 
-# Convert chat messages into a plain text prompt
-prompt = ""
-for msg in messages:
-    role = msg["role"]
-    content = msg["content"]
-    if role == "system":
-        prompt += f"[system] {content}\n"
-    elif role == "user":
-        prompt += f"[user] {content}\n"
-    elif role == "assistant":
-        prompt += f"[assistant] {content}\n"
+def build_prompt(messages):
+    prompt = ""
+    for msg in messages:
+        prompt += f"{msg['role'].upper()}: {msg['content']}\n"
+    return prompt.strip()
 
-print("prompt: ", prompt)
+def call_ollama(prompt):
+    try:
+        response = requests.post(
+            OLLAMA_URL,
+            json={
+                "model": MODEL_NAME,
+                "prompt": prompt,
+                "stream": False
+            },
+            timeout=180
+        )
+        response.raise_for_status()
+        return response.json()["response"]
+    except requests.exceptions.RequestException as e:
+        raise RuntimeError(f"Ollama request failed: {e}")
 
-# Send the prompt to Ollama's `/api/generate` endpoint
-response = requests.post(
-    "http://localhost:11434/api/generate",
-    json={
-        "model": "deepseek-r1:8b",       # pulled via `ollama pull llama3`
-        "prompt": prompt.strip(),
-        "stream": False
-    }
-)
+if __name__ == "__main__":
+    messages = [
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": "What's the capital of France?"}
+    ]
 
-# Extract the response text
-data = response.json()
-print("Assistant:", data["response"])
+    prompt = build_prompt(messages)
+    print("Prompt:\n", prompt)
 
-messages.append({"role":"assistant", "content":data["response"]})
+    answer = call_ollama(prompt)
+    print("\nAssistant:", answer)
+
+    messages.append({"role": "assistant", "content": answer})
